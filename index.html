@@ -1,0 +1,1137 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#030612" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Asser games" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="application-name" content="Asser games" />
+  <title>Asser games</title>
+  <!-- Dynamic PWA Manifest & Inline SVG Icon -->
+  <script>
+    (function () {
+      const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><radialGradient id="bg" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#1e293b"/><stop offset="100%" stop-color="#030612"/></radialGradient><radialGradient id="sun" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#fde047"/><stop offset="65%" stop-color="#f97316"/><stop offset="100%" stop-color="#c2410c" stop-opacity="0"/></radialGradient></defs><rect width="512" height="512" rx="112" fill="url(#bg)"/><circle cx="256" cy="256" r="185" fill="url(#sun)"/><circle cx="256" cy="256" r="128" fill="#0f172a" stroke="#fbbf24" stroke-width="6"/><circle cx="272" cy="240" r="118" fill="#020617"/><text x="256" y="458" font-family="Arial,sans-serif" font-size="42" font-weight="bold" fill="#f8fafc" text-anchor="middle">Asser</text></svg>`;
+      const iconUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(iconSvg);
+      const manifest = {
+        name: 'Asser games',
+        short_name: 'Asser games',
+        description: 'محاكاة خسوف القمر ثلاثية الأبعاد (3D)',
+        start_url: '.',
+        display: 'standalone',
+        orientation: 'any',
+        background_color: '#030612',
+        theme_color: '#030612',
+        lang: 'ar',
+        dir: 'rtl',
+        icons: [
+          { src: iconUrl, sizes: '192x192', type: 'image/svg+xml', purpose: 'any maskable' },
+          { src: iconUrl, sizes: '512x512', type: 'image/svg+xml', purpose: 'any maskable' }
+        ]
+      };
+      const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+      const manifestLink = document.createElement('link');
+      manifestLink.rel = 'manifest';
+      manifestLink.href = URL.createObjectURL(manifestBlob);
+      document.head.appendChild(manifestLink);
+
+      const appleIcon = document.createElement('link');
+      appleIcon.rel = 'apple-touch-icon';
+      appleIcon.href = iconUrl;
+      document.head.appendChild(appleIcon);
+
+      const favicon = document.createElement('link');
+      favicon.rel = 'icon';
+      favicon.type = 'image/svg+xml';
+      favicon.href = iconUrl;
+      document.head.appendChild(favicon);
+    })();
+  </script>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Arabic Google Font: Cairo -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Three.js & OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+    body, html {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #030612;
+      font-family: 'Cairo', sans-serif;
+      color: #f8fafc;
+    }
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      outline: none;
+    }
+    .glass-panel {
+      background: rgba(10, 15, 30, 0.78);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+    }
+    .glass-scroll::-webkit-scrollbar {
+      width: 5px;
+    }
+    .glass-scroll::-webkit-scrollbar-track {
+      background: rgba(255, 255, 255, 0.03);
+      border-radius: 99px;
+    }
+    .glass-scroll::-webkit-scrollbar-thumb {
+      background: rgba(96, 165, 250, 0.4);
+      border-radius: 99px;
+    }
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.14);
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #38bdf8;
+      border: 2px solid #ffffff;
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.7);
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.18);
+    }
+    input[type="range"].amber-slider::-webkit-slider-thumb {
+      background: #fbbf24;
+      box-shadow: 0 0 12px rgba(251, 191, 36, 0.7);
+    }
+    input[type="range"].rose-slider::-webkit-slider-thumb {
+      background: #fb7185;
+      box-shadow: 0 0 12px rgba(251, 113, 133, 0.7);
+    }
+    .label-3d {
+      position: fixed;
+      z-index: 5;
+      pointer-events: none;
+      transform: translate(-50%, -140%);
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      transition: opacity 0.2s ease;
+    }
+    @keyframes pulse-glow {
+      0%, 100% { box-shadow: 0 0 18px rgba(239, 68, 68, 0.45); }
+      50% { box-shadow: 0 0 28px rgba(249, 115, 22, 0.85); }
+    }
+    .eclipse-active {
+      animation: pulse-glow 1.8s infinite;
+    }
+    .overlay-fade {
+      transition: opacity 0.45s ease, visibility 0.45s ease;
+    }
+    .overlay-hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    /* Unified HUD visibility classes */
+    .hud-hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .hud-visible {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+    }
+    /* Unified mobile panel collapse */
+    .panel-collapsed {
+      transform: translateX(120%);
+      opacity: 0 !important;
+      pointer-events: none !important;
+    }
+    @media (min-width: 768px) {
+      .panel-collapsed {
+        transform: none;
+        opacity: 1 !important;
+        pointer-events: auto !important;
+      }
+    }
+    .menu-btn {
+      transition: all 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .menu-btn:hover {
+      transform: translateY(-2px) scale(1.02);
+    }
+    .menu-btn:active {
+      transform: translateY(0) scale(0.98);
+    }
+  </style>
+</head>
+<body>
+  <!-- 3D WebGL Canvas Container -->
+  <div id="canvas-container"></div>
+
+  <!-- ========================================== -->
+  <!-- MAIN MENU / START OVERLAY (واجهة البداية) -->
+  <!-- ========================================== -->
+  <div id="main-menu-overlay" class="overlay-fade fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-md">
+    <div class="glass-panel rounded-3xl p-7 sm:p-10 max-w-md w-full text-center border border-sky-400/25 relative overflow-hidden">
+      <div class="pointer-events-none absolute -top-16 -right-16 w-40 h-40 rounded-full bg-amber-500/20 blur-3xl"></div>
+      <div class="pointer-events-none absolute -bottom-16 -left-16 w-40 h-40 rounded-full bg-sky-500/20 blur-3xl"></div>
+
+      <div class="relative mx-auto w-20 h-20 rounded-2xl bg-gradient-to-br from-amber-400 via-orange-500 to-rose-600 flex items-center justify-center shadow-2xl shadow-orange-500/30 mb-5">
+        <span class="text-4xl">🌒</span>
+      </div>
+
+      <h1 class="text-2xl sm:text-3xl font-extrabold text-white mb-2 tracking-tight">Asser games</h1>
+      <p class="text-sm text-sky-200/90 font-semibold mb-1">محاكاة خسوف القمر ثلاثية الأبعاد (3D)</p>
+      <p class="text-xs text-slate-300 leading-relaxed mb-7">
+        اكتشف لماذا لا يحدث خسوف القمر كل شهر بسبب ميل مداره بزاوية
+        <span class="text-amber-300 font-bold">5.1°</span>
+        وكيف يصطف مع الشمس والأرض مرتين فقط في السنة.
+      </p>
+
+      <div class="flex flex-col gap-3 relative z-10">
+        <button id="menu-btn-start" class="menu-btn w-full py-3.5 px-6 rounded-2xl bg-gradient-to-l from-sky-500 via-blue-600 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 text-white text-base font-extrabold shadow-lg shadow-sky-500/30 flex items-center justify-center gap-2.5 border border-sky-300/30">
+          <span>🚀</span>
+          <span>ابدأ (Start)</span>
+        </button>
+
+        <button id="menu-btn-settings" class="menu-btn w-full py-3 px-6 rounded-2xl bg-slate-800/80 hover:bg-slate-700/90 text-slate-100 text-sm font-bold shadow-md flex items-center justify-center gap-2.5 border border-slate-600/60">
+          <span>⚙️</span>
+          <span>الإعدادات (Settings)</span>
+        </button>
+
+        <button id="menu-btn-exit" class="menu-btn w-full py-3 px-6 rounded-2xl bg-rose-950/60 hover:bg-rose-900/80 text-rose-200 text-sm font-bold shadow-md flex items-center justify-center gap-2.5 border border-rose-500/35">
+          <span>🚪</span>
+          <span>خروج (Exit)</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- SETTINGS MODAL (نافذة الإعدادات)           -->
+  <!-- ========================================== -->
+  <div id="settings-modal" class="overlay-fade overlay-hidden fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm">
+    <div class="glass-panel rounded-3xl p-6 max-w-md w-full border border-slate-500/30">
+      <div class="flex items-center justify-between mb-5">
+        <h2 class="text-lg font-extrabold text-white flex items-center gap-2">
+          <span>⚙️</span>
+          <span>إعدادات المحاكاة</span>
+        </h2>
+        <button id="settings-btn-close-x" class="w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center text-sm font-bold transition">✕</button>
+      </div>
+
+      <div class="space-y-4">
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="modal-slider-tilt" class="text-xs font-bold text-rose-200">زاوية ميل مدار القمر</label>
+            <span id="modal-val-tilt" class="text-xs font-extrabold text-rose-300 bg-rose-500/15 px-2 py-0.5 rounded-lg">5.1° (حقيقي)</span>
+          </div>
+          <input id="modal-slider-tilt" type="range" min="0" max="15" step="0.1" value="5.1" class="rose-slider" />
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="modal-slider-speed" class="text-xs font-bold text-amber-200">سرعة الحركة التلقائية</label>
+            <span id="modal-val-speed" class="text-xs font-extrabold text-amber-300 bg-amber-500/15 px-2 py-0.5 rounded-lg">1.0x</span>
+          </div>
+          <input id="modal-slider-speed" type="range" min="0.2" max="3.0" step="0.1" value="1.0" class="amber-slider" />
+        </div>
+
+        <hr class="border-slate-700/60" />
+
+        <div class="space-y-2.5 text-xs">
+          <label class="flex items-center justify-between cursor-pointer p-2.5 rounded-xl bg-slate-800/50 hover:bg-slate-800/80 transition">
+            <span class="font-semibold text-slate-200">إظهار مخروط الظل (Umbra/Penumbra)</span>
+            <input id="modal-toggle-shadow" type="checkbox" checked class="w-4 h-4 accent-rose-500 rounded cursor-pointer" />
+          </label>
+          <label class="flex items-center justify-between cursor-pointer p-2.5 rounded-xl bg-slate-800/50 hover:bg-slate-800/80 transition">
+            <span class="font-semibold text-slate-200">إظهار مسارات المدارات</span>
+            <input id="modal-toggle-orbits" type="checkbox" checked class="w-4 h-4 accent-sky-500 rounded cursor-pointer" />
+          </label>
+          <label class="flex items-center justify-between cursor-pointer p-2.5 rounded-xl bg-slate-800/50 hover:bg-slate-800/80 transition">
+            <span class="font-semibold text-slate-200">إظهار التسميات التوضيحية</span>
+            <input id="modal-toggle-labels" type="checkbox" checked class="w-4 h-4 accent-amber-400 rounded cursor-pointer" />
+          </label>
+        </div>
+      </div>
+
+      <button id="settings-btn-save" class="mt-6 w-full py-3 rounded-2xl bg-gradient-to-l from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 text-white text-sm font-extrabold shadow-lg transition">
+        حفظ وإغلاق
+      </button>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- EXIT SCREEN (شاشة إغلاق المحاكاة)          -->
+  <!-- ========================================== -->
+  <div id="exit-overlay" class="overlay-fade overlay-hidden fixed inset-0 z-[70] flex items-center justify-center p-4 bg-slate-950/90 backdrop-blur-lg">
+    <div class="glass-panel rounded-3xl p-8 max-w-sm w-full text-center border border-slate-600/40">
+      <div class="text-5xl mb-4">👋</div>
+      <h2 class="text-xl font-extrabold text-white mb-2">تم إغلاق المحاكاة</h2>
+      <p class="text-xs text-slate-300 mb-6 leading-relaxed">شكراً لاستخدامك تجربة محاكاة خسوف القمر ثلاثية الأبعاد. يمكنك العودة في أي وقت.</p>
+      <button id="exit-btn-reenter" class="menu-btn w-full py-3 px-5 rounded-2xl bg-gradient-to-l from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 text-white text-sm font-extrabold shadow-lg">
+        🔄 إعادة الدخول للمحاكاة
+      </button>
+    </div>
+  </div>
+
+  <!-- 3D Floating Labels -->
+  <div id="label-sun" class="label-3d text-amber-300 border-amber-400/40">الشمس</div>
+  <div id="label-earth" class="label-3d text-sky-300 border-sky-400/40">الأرض</div>
+  <div id="label-moon" class="label-3d text-slate-200 border-slate-300/40">القمر</div>
+  <div id="label-umbra" class="label-3d text-rose-300 border-rose-400/30">مخروط الظل (Umbra)</div>
+
+  <!-- Top Header & Live Status Badge -->
+  <header id="sim-header" class="fixed top-3 left-3 right-3 z-20 flex flex-col sm:flex-row items-center justify-between gap-2 hud-hidden transition-all duration-300">
+    <div class="glass-panel rounded-2xl px-4 py-2.5 flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-start">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-400 via-orange-500 to-rose-600 flex items-center justify-center shadow-lg shrink-0">
+          <span class="text-lg">🌒</span>
+        </div>
+        <div>
+          <h1 class="text-sm sm:text-base font-extrabold leading-tight text-white">Asser games</h1>
+          <p class="text-[11px] text-slate-300">خسوف القمر 3D (ميل المدار <span class="text-amber-300 font-bold">5.1°</span>)</p>
+        </div>
+      </div>
+      <button id="btn-back-menu" class="rounded-xl px-3 py-1.5 bg-slate-800/80 hover:bg-slate-700 border border-slate-600/60 text-xs font-bold text-slate-100 transition shrink-0">
+        القائمة
+      </button>
+    </div>
+
+    <div id="status-badge" class="glass-panel rounded-2xl px-4 py-2 flex items-center gap-2.5 border transition-all duration-300 w-full sm:w-auto justify-center">
+      <span id="status-dot" class="w-3 h-3 rounded-full bg-sky-400 shrink-0"></span>
+      <span id="status-text" class="text-xs sm:text-sm font-bold text-slate-100">حالة القمر: بدر عادي (لا يحدث خسوف)</span>
+    </div>
+  </header>
+
+  <!-- Toggle Controls Button (Mobile-friendly) -->
+  <button id="toggle-panel-btn" class="fixed bottom-4 right-4 z-30 glass-panel rounded-full px-4 py-2.5 text-xs font-bold text-white flex items-center gap-2 hover:bg-slate-800/80 transition md:hidden hud-hidden">
+    <span>⚙️</span>
+    <span>التحكم</span>
+  </button>
+
+  <!-- Camera Quick Focus Buttons (Bottom Left) -->
+  <div id="camera-buttons" class="fixed bottom-4 left-4 z-20 flex flex-wrap gap-2 transition-all duration-300 hud-hidden">
+    <button id="btn-focus-earth" class="glass-panel rounded-xl px-3.5 py-2 text-xs font-bold text-sky-300 hover:bg-sky-500/20 hover:border-sky-400/50 transition flex items-center gap-1.5">
+      <span>🌍</span>
+      <span>التركيز على الأرض والقمر</span>
+    </button>
+    <button id="btn-focus-overview" class="glass-panel rounded-xl px-3.5 py-2 text-xs font-bold text-amber-300 hover:bg-amber-500/20 hover:border-amber-400/50 transition flex items-center gap-1.5">
+      <span>🔭</span>
+      <span>نظرة شاملة</span>
+    </button>
+  </div>
+
+  <!-- Main Control Panel (Floating RTL HUD on Right) -->
+  <aside id="control-panel" class="fixed top-28 sm:top-24 right-3 z-20 w-[calc(100%-24px)] sm:w-80 max-h-[calc(100vh-140px)] glass-panel rounded-2xl p-4 overflow-y-auto glass-scroll transition-all duration-300 hud-hidden">
+    <div class="flex items-center justify-between mb-3">
+      <h2 class="text-xs font-extrabold text-sky-300 flex items-center gap-1.5">
+        <span>🎮</span>
+        <span>أدوات التحكم السريع</span>
+      </h2>
+      <button id="close-panel-btn" class="md:hidden w-7 h-7 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center text-xs font-bold">✕</button>
+    </div>
+
+    <div class="grid grid-cols-1 gap-2">
+      <button id="preset-eclipse" class="w-full py-2.5 px-3 rounded-xl bg-gradient-to-l from-rose-600/80 to-orange-600/80 hover:from-rose-500 hover:to-orange-500 text-white text-xs font-bold shadow-md transition flex items-center justify-center gap-2">
+        <span>🌑</span>
+        <span>خسوف القمر (على استقامة واحدة)</span>
+      </button>
+      <button id="preset-normal" class="w-full py-2.5 px-3 rounded-xl bg-gradient-to-l from-sky-600/80 to-indigo-600/80 hover:from-sky-500 hover:to-indigo-500 text-white text-xs font-bold shadow-md transition flex items-center justify-center gap-2">
+        <span>🌕</span>
+        <span>بدر عادي (لا يحدث خسوف)</span>
+      </button>
+      <button id="btn-play-pause" class="w-full py-2 px-3 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-600/60 text-slate-100 text-xs font-bold transition flex items-center justify-center gap-2">
+        <span id="play-icon">▶️</span>
+        <span id="play-text">تشغيل الحركة التلقائية</span>
+      </button>
+    </div>
+
+    <hr class="border-slate-700/60 my-3" />
+
+    <!-- Slider 1: Earth Position (Month 1-12) -->
+    <div class="mb-4">
+      <div class="flex items-center justify-between mb-1.5">
+        <label for="slider-earth" class="text-xs font-bold text-amber-200">موقع الأرض في السنة (الشهر)</label>
+        <span id="val-earth" class="text-xs font-extrabold text-amber-300 bg-amber-500/15 px-2 py-0.5 rounded-lg">شهر 1 (نقطة عقدة)</span>
+      </div>
+      <input id="slider-earth" type="range" min="0" max="360" step="0.5" value="0" class="amber-slider" />
+      <p class="text-[10px] text-slate-400 mt-1">مرتين فقط في السنة (<span class="text-amber-300">شهر 1 و شهر 7</span>) تكون العقدتان على استقامة الشمس.</p>
+    </div>
+
+    <!-- Slider 2: Moon Position (0-360) -->
+    <div class="mb-4">
+      <div class="flex items-center justify-between mb-1.5">
+        <label for="slider-moon" class="text-xs font-bold text-sky-200">موقع القمر في مداره</label>
+        <span id="val-moon" class="text-xs font-extrabold text-sky-300 bg-sky-500/15 px-2 py-0.5 rounded-lg">بدر (180°)</span>
+      </div>
+      <input id="slider-moon" type="range" min="0" max="360" step="0.5" value="180" />
+      <p class="text-[10px] text-slate-400 mt-1">عند الزاوية <span class="text-sky-300">180°</span> يكون القمر خلف الأرض مباشرة في طور البدر.</p>
+    </div>
+
+    <!-- Slider 3: Moon Orbital Tilt (0-15 deg) -->
+    <div class="mb-4">
+      <div class="flex items-center justify-between mb-1.5">
+        <label for="slider-tilt" class="text-xs font-bold text-rose-200">زاوية ميل مدار القمر</label>
+        <span id="val-tilt" class="text-xs font-extrabold text-rose-300 bg-rose-500/15 px-2 py-0.5 rounded-lg">5.1° (حقيقي)</span>
+      </div>
+      <input id="slider-tilt" type="range" min="0" max="15" step="0.1" value="5.1" class="rose-slider" />
+      <p class="text-[10px] text-slate-400 mt-1">جرب ضبطها على <span class="text-rose-300 font-bold">0°</span> لترى كيف سيحدث الخسوف كل شهر!</p>
+    </div>
+
+    <hr class="border-slate-700/60 my-3" />
+
+    <!-- Visibility Toggles -->
+    <div class="space-y-2.5 text-xs">
+      <label class="flex items-center justify-between cursor-pointer p-2 rounded-xl bg-slate-800/40 hover:bg-slate-800/70 transition">
+        <span class="font-semibold text-slate-200">إظهار مخروط الظل (Umbra)</span>
+        <input id="toggle-shadow" type="checkbox" checked class="w-4 h-4 accent-rose-500 rounded cursor-pointer" />
+      </label>
+      <label class="flex items-center justify-between cursor-pointer p-2 rounded-xl bg-slate-800/40 hover:bg-slate-800/70 transition">
+        <span class="font-semibold text-slate-200">إظهار مسار المدارات</span>
+        <input id="toggle-orbits" type="checkbox" checked class="w-4 h-4 accent-sky-500 rounded cursor-pointer" />
+      </label>
+      <label class="flex items-center justify-between cursor-pointer p-2 rounded-xl bg-slate-800/40 hover:bg-slate-800/70 transition">
+        <span class="font-semibold text-slate-200">إظهار التسميات التوضيحية</span>
+        <input id="toggle-labels" type="checkbox" checked class="w-4 h-4 accent-amber-400 rounded cursor-pointer" />
+      </label>
+    </div>
+
+    <!-- Brief Educational Hint -->
+    <div class="mt-4 p-3 rounded-xl bg-indigo-950/50 border border-indigo-500/25 text-[11px] leading-relaxed text-indigo-100">
+      <strong class="text-amber-300 block mb-1">💡 معلومة سريعة:</strong>
+      بسبب ميل مدار القمر بمقدار <strong>5.1°</strong>، في أغلب الشهور يمر القمر <strong>أعلى أو أسفل</strong> مخروط ظل الأرض عند طور البدر، فلا يحدث خسوف إلا مرتين في السنة عند تقاطع المدارين (نقاط العقدتين).
+    </div>
+  </aside>
+
+  <!-- Main Three.js Application Script -->
+  <script>
+    (function () {
+      // ==========================================
+      // 1. Procedural Canvas Textures
+      // ==========================================
+      function createSunTexture() {
+        const canvas = document.createElement('canvas');
+        canvas.width = 512;
+        canvas.height = 256;
+        const ctx = canvas.getContext('2d');
+        const grad = ctx.createRadialGradient(256, 128, 20, 256, 128, 256);
+        grad.addColorStop(0, '#fffbe6');
+        grad.addColorStop(0.3, '#fde047');
+        grad.addColorStop(0.7, '#f97316');
+        grad.addColorStop(1, '#c2410c');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 512, 256);
+
+        for (let i = 0; i < 650; i++) {
+          const x = Math.random() * 512;
+          const y = Math.random() * 256;
+          const r = Math.random() * 14 + 2;
+          ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255, 250, 200, 0.16)' : 'rgba(234, 88, 12, 0.18)';
+          ctx.beginPath();
+          ctx.arc(x, y, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        return new THREE.CanvasTexture(canvas);
+      }
+
+      function createEarthTexture() {
+        const canvas = document.createElement('canvas');
+        canvas.width = 1024;
+        canvas.height = 512;
+        const ctx = canvas.getContext('2d');
+
+        const oceanGrad = ctx.createLinearGradient(0, 0, 0, 512);
+        oceanGrad.addColorStop(0, '#0f3c6e');
+        oceanGrad.addColorStop(0.5, '#1d6fa5');
+        oceanGrad.addColorStop(1, '#0c2f57');
+        ctx.fillStyle = oceanGrad;
+        ctx.fillRect(0, 0, 1024, 512);
+
+        ctx.fillStyle = '#2e7d32';
+        const blobs = [
+          { x: 220, y: 150, rx: 65, ry: 75 },
+          { x: 290, y: 310, rx: 45, ry: 85 },
+          { x: 520, y: 140, rx: 60, ry: 45 },
+          { x: 540, y: 270, rx: 65, ry: 90 },
+          { x: 720, y: 160, rx: 120, ry: 70 },
+          { x: 820, y: 350, rx: 48, ry: 32 }
+        ];
+        blobs.forEach(b => {
+          ctx.beginPath();
+          ctx.ellipse(b.x, b.y, b.rx, b.ry, Math.random() * 0.4, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        ctx.fillStyle = 'rgba(217, 179, 108, 0.45)';
+        for (let i = 0; i < 40; i++) {
+          ctx.beginPath();
+          ctx.arc(500 + Math.random() * 280, 180 + Math.random() * 80, Math.random() * 18 + 6, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.fillStyle = 'rgba(241, 245, 249, 0.85)';
+        ctx.fillRect(0, 0, 1024, 24);
+        ctx.fillRect(0, 488, 1024, 24);
+
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+        for (let i = 0; i < 90; i++) {
+          ctx.beginPath();
+          ctx.ellipse(Math.random() * 1024, Math.random() * 512, Math.random() * 45 + 15, Math.random() * 12 + 4, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        return new THREE.CanvasTexture(canvas);
+      }
+
+      function createMoonTexture() {
+        const canvas = document.createElement('canvas');
+        canvas.width = 512;
+        canvas.height = 256;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillRect(0, 0, 512, 256);
+
+        for (let i = 0; i < 25; i++) {
+          ctx.fillStyle = 'rgba(100, 116, 139, 0.35)';
+          ctx.beginPath();
+          ctx.arc(Math.random() * 512, Math.random() * 256, Math.random() * 35 + 12, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        for (let i = 0; i < 160; i++) {
+          const x = Math.random() * 512;
+          const y = Math.random() * 256;
+          const r = Math.random() * 10 + 1.5;
+          ctx.fillStyle = 'rgba(71, 85, 105, 0.45)';
+          ctx.beginPath();
+          ctx.arc(x, y, r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(241, 245, 249, 0.45)';
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        }
+        return new THREE.CanvasTexture(canvas);
+      }
+
+      // ==========================================
+      // 2. Scene, Camera & Renderer Setup
+      // ==========================================
+      const container = document.getElementById('canvas-container');
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x030612);
+
+      const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+      camera.position.set(0, 22, 54);
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      container.appendChild(renderer.domElement);
+
+      const controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.06;
+      controls.minDistance = 6;
+      controls.maxDistance = 120;
+
+      scene.add(new THREE.AmbientLight(0x334155, 0.55));
+
+      // ==========================================
+      // 3. Starfield Background
+      // ==========================================
+      const starGeo = new THREE.BufferGeometry();
+      const starCount = 2400;
+      const starPos = new Float32Array(starCount * 3);
+      for (let i = 0; i < starCount * 3; i += 3) {
+        const r = 140 + Math.random() * 200;
+        const theta = Math.random() * Math.PI * 2;
+        const phi = Math.acos(2 * Math.random() - 1);
+        starPos[i] = r * Math.sin(phi) * Math.cos(theta);
+        starPos[i + 1] = r * Math.sin(phi) * Math.sin(theta);
+        starPos[i + 2] = r * Math.cos(phi);
+      }
+      starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+      const starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 0.55, transparent: true, opacity: 0.85 });
+      scene.add(new THREE.Points(starGeo, starMat));
+
+      // ==========================================
+      // 4. The Sun
+      // ==========================================
+      const sunGeo = new THREE.SphereGeometry(5.2, 48, 48);
+      const sunMat = new THREE.MeshBasicMaterial({ map: createSunTexture() });
+      const sun = new THREE.Mesh(sunGeo, sunMat);
+      scene.add(sun);
+
+      const glowGeo = new THREE.SphereGeometry(6.3, 32, 32);
+      const glowMat = new THREE.MeshBasicMaterial({
+        color: 0xf97316,
+        transparent: true,
+        opacity: 0.22,
+        side: THREE.BackSide
+      });
+      scene.add(new THREE.Mesh(glowGeo, glowMat));
+
+      const sunLight = new THREE.PointLight(0xfff5d6, 2.4, 200, 0.2);
+      sunLight.position.set(0, 0, 0);
+      scene.add(sunLight);
+
+      // ==========================================
+      // 5. Ecliptic Plane & Earth Orbit Ring
+      // ==========================================
+      const EARTH_ORBIT_RADIUS = 24;
+      const MOON_ORBIT_RADIUS = 6.2;
+
+      const earthOrbitGeo = new THREE.RingGeometry(EARTH_ORBIT_RADIUS - 0.12, EARTH_ORBIT_RADIUS + 0.12, 128);
+      const earthOrbitMat = new THREE.MeshBasicMaterial({
+        color: 0x38bdf8,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.35
+      });
+      const earthOrbitRing = new THREE.Mesh(earthOrbitGeo, earthOrbitMat);
+      earthOrbitRing.rotation.x = Math.PI / 2;
+      scene.add(earthOrbitRing);
+
+      // Node Season Markers (Month 1 & Month 7 on the X-axis)
+      const nodeMarkerGeo = new THREE.SphereGeometry(0.45, 16, 16);
+      const nodeMarkerMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24 });
+      const nodeA = new THREE.Mesh(nodeMarkerGeo, nodeMarkerMat);
+      nodeA.position.set(EARTH_ORBIT_RADIUS, 0, 0);
+      const nodeB = new THREE.Mesh(nodeMarkerGeo, nodeMarkerMat);
+      nodeB.position.set(-EARTH_ORBIT_RADIUS, 0, 0);
+      scene.add(nodeA, nodeB);
+
+      // ==========================================
+      // 6. Earth System
+      // ==========================================
+      const earthSystem = new THREE.Group();
+      scene.add(earthSystem);
+
+      const earthGeo = new THREE.SphereGeometry(2.1, 48, 48);
+      const earthMat = new THREE.MeshPhongMaterial({
+        map: createEarthTexture(),
+        shininess: 18,
+        specular: 0x334155
+      });
+      const earth = new THREE.Mesh(earthGeo, earthMat);
+      earthSystem.add(earth);
+
+      const atmoGeo = new THREE.SphereGeometry(2.26, 32, 32);
+      const atmoMat = new THREE.MeshBasicMaterial({
+        color: 0x38bdf8,
+        transparent: true,
+        opacity: 0.18,
+        side: THREE.BackSide
+      });
+      earthSystem.add(new THREE.Mesh(atmoGeo, atmoMat));
+
+      const shadowGroup = new THREE.Group();
+      earthSystem.add(shadowGroup);
+
+      const SHADOW_LENGTH = 10.5;
+      const umbraGeo = new THREE.CylinderGeometry(1.9, 0.25, SHADOW_LENGTH, 32, 1, true);
+      umbraGeo.translate(0, SHADOW_LENGTH / 2, 0);
+      umbraGeo.rotateZ(-Math.PI / 2);
+      const umbraMat = new THREE.MeshBasicMaterial({
+        color: 0x1e0918,
+        transparent: true,
+        opacity: 0.52,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+      shadowGroup.add(new THREE.Mesh(umbraGeo, umbraMat));
+
+      const umbraOutlineMat = new THREE.MeshBasicMaterial({
+        color: 0xf43f5e,
+        transparent: true,
+        opacity: 0.18,
+        wireframe: true,
+        depthWrite: false
+      });
+      shadowGroup.add(new THREE.Mesh(umbraGeo, umbraOutlineMat));
+
+      const penumbraGeo = new THREE.CylinderGeometry(2.1, 3.6, SHADOW_LENGTH, 32, 1, true);
+      penumbraGeo.translate(0, SHADOW_LENGTH / 2, 0);
+      penumbraGeo.rotateZ(-Math.PI / 2);
+      const penumbraMat = new THREE.MeshBasicMaterial({
+        color: 0x64748b,
+        transparent: true,
+        opacity: 0.14,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+      shadowGroup.add(new THREE.Mesh(penumbraGeo, penumbraMat));
+
+      const moonOrbitTiltGroup = new THREE.Group();
+      earthSystem.add(moonOrbitTiltGroup);
+
+      const moonOrbitGeo = new THREE.RingGeometry(MOON_ORBIT_RADIUS - 0.08, MOON_ORBIT_RADIUS + 0.08, 96);
+      const moonOrbitMat = new THREE.MeshBasicMaterial({
+        color: 0xf8fafc,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.45
+      });
+      const moonOrbitRing = new THREE.Mesh(moonOrbitGeo, moonOrbitMat);
+      moonOrbitRing.rotation.x = Math.PI / 2;
+      moonOrbitTiltGroup.add(moonOrbitRing);
+
+      const moonGeo = new THREE.SphereGeometry(0.68, 36, 36);
+      const moonMat = new THREE.MeshPhongMaterial({
+        map: createMoonTexture(),
+        color: 0xffffff,
+        emissive: 0x000000,
+        shininess: 4
+      });
+      const moon = new THREE.Mesh(moonGeo, moonMat);
+      moonOrbitTiltGroup.add(moon);
+
+      const alignLineGeo = new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(0, 0, 0),
+        new THREE.Vector3(EARTH_ORBIT_RADIUS, 0, 0)
+      ]);
+      const alignLineMat = new THREE.LineDashedMaterial({
+        color: 0xfbbf24,
+        dashSize: 0.8,
+        gapSize: 0.5,
+        transparent: true,
+        opacity: 0.45
+      });
+      const alignLine = new THREE.Line(alignLineGeo, alignLineMat);
+      alignLine.computeLineDistances();
+      scene.add(alignLine);
+
+      // ==========================================
+      // 7. State & UI References
+      // ==========================================
+      const state = {
+        earthAngleDeg: 0,
+        moonAngleDeg: 180,
+        tiltDeg: 5.1,
+        simSpeed: 1.0,
+        inMenu: true,
+        isPlaying: false,
+        followEarth: false,
+        showShadow: true,
+        showOrbits: true,
+        showLabels: true
+      };
+
+      const elSliderEarth = document.getElementById('slider-earth');
+      const elSliderMoon = document.getElementById('slider-moon');
+      const elSliderTilt = document.getElementById('slider-tilt');
+      const elValEarth = document.getElementById('val-earth');
+      const elValMoon = document.getElementById('val-moon');
+      const elValTilt = document.getElementById('val-tilt');
+      const elStatusBadge = document.getElementById('status-badge');
+      const elStatusDot = document.getElementById('status-dot');
+      const elStatusText = document.getElementById('status-text');
+      const elPlayIcon = document.getElementById('play-icon');
+      const elPlayText = document.getElementById('play-text');
+      const elControlPanel = document.getElementById('control-panel');
+
+      const labelSun = document.getElementById('label-sun');
+      const labelEarth = document.getElementById('label-earth');
+      const labelMoon = document.getElementById('label-moon');
+      const labelUmbra = document.getElementById('label-umbra');
+
+      let cameraTargetPos = null;
+      let controlsTargetPos = null;
+
+      // ==========================================
+      // 8. Core Update Logic
+      // ==========================================
+      function updateSimulation() {
+        const earthRad = THREE.MathUtils.degToRad(state.earthAngleDeg);
+        const moonRad = THREE.MathUtils.degToRad(state.moonAngleDeg);
+
+        // Rotate around X-axis so the line of nodes lies directly along the X-axis (Month 1 / Month 7)
+        const visualTiltDeg = state.tiltDeg * 2.1;
+        moonOrbitTiltGroup.rotation.set(THREE.MathUtils.degToRad(visualTiltDeg), 0, 0);
+
+        const ex = Math.cos(earthRad) * EARTH_ORBIT_RADIUS;
+        const ez = Math.sin(earthRad) * EARTH_ORBIT_RADIUS;
+        earthSystem.position.set(ex, 0, ez);
+
+        alignLineGeo.setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(ex, 0, ez)]);
+        alignLine.computeLineDistances();
+
+        shadowGroup.rotation.y = -earthRad;
+
+        const globalMoonAngle = earthRad + moonRad - Math.PI;
+        const mx = Math.cos(globalMoonAngle) * MOON_ORBIT_RADIUS;
+        const mz = Math.sin(globalMoonAngle) * MOON_ORBIT_RADIUS;
+        moon.position.set(mx, 0, mz);
+
+        earthSystem.updateMatrixWorld(true);
+        const earthWorld = new THREE.Vector3();
+        const moonWorld = new THREE.Vector3();
+        earth.getWorldPosition(earthWorld);
+        moon.getWorldPosition(moonWorld);
+
+        const shadowDir = earthWorld.clone().normalize();
+        const toMoon = moonWorld.clone().sub(earthWorld);
+        const proj = toMoon.dot(shadowDir);
+        const perpDist = toMoon.clone().sub(shadowDir.clone().multiplyScalar(proj)).length();
+
+        const isFullMoonZone = proj > 2.5;
+        const inUmbra = isFullMoonZone && perpDist < 1.35;
+        const inPenumbra = isFullMoonZone && perpDist >= 1.35 && perpDist < 2.35;
+
+        if (inUmbra) {
+          moonMat.color.lerp(new THREE.Color(0x5c1a1a), 0.18);
+          moonMat.emissive.lerp(new THREE.Color(0x2a0505), 0.18);
+        } else if (inPenumbra) {
+          moonMat.color.lerp(new THREE.Color(0xa8a29e), 0.18);
+          moonMat.emissive.lerp(new THREE.Color(0x000000), 0.18);
+        } else {
+          moonMat.color.lerp(new THREE.Color(0xffffff), 0.2);
+          moonMat.emissive.lerp(new THREE.Color(0x1e293b), 0.2);
+        }
+
+        const monthNum = Math.floor((state.earthAngleDeg % 360) / 30) + 1;
+        const nearNode = (state.earthAngleDeg < 22 || state.earthAngleDeg > 338 || (state.earthAngleDeg > 158 && state.earthAngleDeg < 202));
+        elValEarth.textContent = nearNode ? `شهر ${monthNum} (نقطة عقدة)` : `شهر ${monthNum}`;
+
+        const mAngle = ((state.moonAngleDeg % 360) + 360) % 360;
+        let phaseName = 'أحدب';
+        if (mAngle < 20 || mAngle > 340) phaseName = 'محاق';
+        else if (mAngle >= 70 && mAngle <= 110) phaseName = 'تربيع أول';
+        else if (mAngle >= 160 && mAngle <= 200) phaseName = 'بدر';
+        else if (mAngle >= 250 && mAngle <= 290) phaseName = 'تربيع ثانٍ';
+        else if (mAngle > 20 && mAngle < 70) phaseName = 'هلال';
+        else if (mAngle > 290 && mAngle < 340) phaseName = 'هلال آخر';
+        elValMoon.textContent = `${phaseName} (${Math.round(mAngle)}°)`;
+
+        elValTilt.textContent = state.tiltDeg.toFixed(1) === '5.1' ? '5.1° (حقيقي)' : `${state.tiltDeg.toFixed(1)}°`;
+
+        elStatusBadge.classList.remove('eclipse-active', 'border-rose-500/80', 'border-sky-400/50', 'border-amber-400/50');
+        if (inUmbra) {
+          elStatusText.textContent = 'حالة القمر: خسوف القمر الكلي! (على استقامة واحدة)';
+          elStatusDot.className = 'w-3 h-3 rounded-full bg-rose-500 shrink-0';
+          elStatusBadge.classList.add('eclipse-active', 'border-rose-500/80');
+        } else if (phaseName === 'بدر') {
+          elStatusText.textContent = 'حالة القمر: بدر عادي (لا يحدث خسوف بسبب ميل المدار)';
+          elStatusDot.className = 'w-3 h-3 rounded-full bg-sky-300 shrink-0';
+          elStatusBadge.classList.add('border-sky-400/50');
+        } else {
+          elStatusText.textContent = `طور القمر الحالي: ${phaseName} (لا يحدث خسوف)`;
+          elStatusDot.className = 'w-3 h-3 rounded-full bg-amber-300 shrink-0';
+          elStatusBadge.classList.add('border-amber-400/50');
+        }
+
+        shadowGroup.visible = state.showShadow;
+        earthOrbitRing.visible = state.showOrbits;
+        moonOrbitRing.visible = state.showOrbits;
+        alignLine.visible = state.showOrbits;
+        nodeA.visible = state.showOrbits;
+        nodeB.visible = state.showOrbits;
+
+        if (state.followEarth) {
+          controls.target.lerp(earthWorld, 0.12);
+        }
+      }
+
+      function updateLabel(el, obj, yOffset = 0) {
+        if (!state.showLabels) {
+          el.style.opacity = '0';
+          return;
+        }
+        const pos = new THREE.Vector3();
+        obj.getWorldPosition(pos);
+        pos.y += yOffset;
+        pos.project(camera);
+        if (pos.z > 1) {
+          el.style.opacity = '0';
+          return;
+        }
+        const x = (pos.x * 0.5 + 0.5) * window.innerWidth;
+        const y = (-pos.y * 0.5 + 0.5) * window.innerHeight;
+        el.style.left = `${x}px`;
+        el.style.top = `${y}px`;
+        el.style.opacity = '1';
+      }
+
+      // ==========================================
+      // 9. UI Event Listeners
+      // ==========================================
+      elSliderEarth.addEventListener('input', (e) => {
+        state.earthAngleDeg = parseFloat(e.target.value);
+      });
+      elSliderMoon.addEventListener('input', (e) => {
+        state.moonAngleDeg = parseFloat(e.target.value);
+      });
+      elSliderTilt.addEventListener('input', (e) => {
+        state.tiltDeg = parseFloat(e.target.value);
+      });
+
+      document.getElementById('toggle-shadow').addEventListener('change', (e) => {
+        state.showShadow = e.target.checked;
+      });
+      document.getElementById('toggle-orbits').addEventListener('change', (e) => {
+        state.showOrbits = e.target.checked;
+      });
+      document.getElementById('toggle-labels').addEventListener('change', (e) => {
+        state.showLabels = e.target.checked;
+      });
+
+      function focusEarthMoon() {
+        state.followEarth = true;
+        const ew = new THREE.Vector3();
+        earth.getWorldPosition(ew);
+        const dir = ew.clone().normalize();
+        const side = new THREE.Vector3(-dir.z, 0.35, dir.x).normalize();
+        cameraTargetPos = ew.clone().add(side.multiplyScalar(17));
+        controlsTargetPos = ew.clone();
+      }
+
+      document.getElementById('btn-focus-earth').addEventListener('click', focusEarthMoon);
+      document.getElementById('btn-focus-overview').addEventListener('click', () => {
+        state.followEarth = false;
+        cameraTargetPos = new THREE.Vector3(0, 24, 52);
+        controlsTargetPos = new THREE.Vector3(0, 0, 0);
+      });
+
+      document.getElementById('preset-eclipse').addEventListener('click', () => {
+        state.isPlaying = false;
+        updatePlayButton();
+        state.earthAngleDeg = 0;
+        state.moonAngleDeg = 180;
+        elSliderEarth.value = 0;
+        elSliderMoon.value = 180;
+        updateSimulation();
+        focusEarthMoon();
+      });
+
+      document.getElementById('preset-normal').addEventListener('click', () => {
+        state.isPlaying = false;
+        updatePlayButton();
+        state.earthAngleDeg = 90;
+        state.moonAngleDeg = 180;
+        elSliderEarth.value = 90;
+        elSliderMoon.value = 180;
+        updateSimulation();
+        focusEarthMoon();
+      });
+
+      function updatePlayButton() {
+        elPlayIcon.textContent = state.isPlaying ? '⏸️' : '▶️';
+        elPlayText.textContent = state.isPlaying ? 'إيقاف الحركة' : 'تشغيل الحركة التلقائية';
+      }
+      document.getElementById('btn-play-pause').addEventListener('click', () => {
+        state.isPlaying = !state.isPlaying;
+        updatePlayButton();
+      });
+
+      // Unified mobile panel toggle
+      document.getElementById('toggle-panel-btn').addEventListener('click', () => {
+        elControlPanel.classList.toggle('panel-collapsed');
+      });
+      document.getElementById('close-panel-btn').addEventListener('click', () => {
+        elControlPanel.classList.add('panel-collapsed');
+      });
+
+      // ==========================================
+      // 9.5 Main Menu, Settings Modal & Exit Handlers
+      // ==========================================
+      const elMainMenu = document.getElementById('main-menu-overlay');
+      const elSettingsModal = document.getElementById('settings-modal');
+      const elExitOverlay = document.getElementById('exit-overlay');
+      const elSimHeader = document.getElementById('sim-header');
+      const elCameraButtons = document.getElementById('camera-buttons');
+      const elTogglePanelBtn = document.getElementById('toggle-panel-btn');
+
+      const elModalTilt = document.getElementById('modal-slider-tilt');
+      const elModalValTilt = document.getElementById('modal-val-tilt');
+      const elModalSpeed = document.getElementById('modal-slider-speed');
+      const elModalValSpeed = document.getElementById('modal-val-speed');
+      const elModalShadow = document.getElementById('modal-toggle-shadow');
+      const elModalOrbits = document.getElementById('modal-toggle-orbits');
+      const elModalLabels = document.getElementById('modal-toggle-labels');
+
+      function setHudVisible(visible) {
+        state.inMenu = !visible;
+        [elSimHeader, elCameraButtons, elControlPanel, elTogglePanelBtn].forEach(el => {
+          el.classList.toggle('hud-visible', visible);
+          el.classList.toggle('hud-hidden', !visible);
+        });
+        if (visible && window.innerWidth < 768) {
+          elControlPanel.classList.add('panel-collapsed');
+        }
+      }
+
+      function syncSettingsToModal() {
+        elModalTilt.value = state.tiltDeg;
+        elModalValTilt.textContent = state.tiltDeg.toFixed(1) === '5.1' ? '5.1° (حقيقي)' : `${state.tiltDeg.toFixed(1)}°`;
+        elModalSpeed.value = state.simSpeed;
+        elModalValSpeed.textContent = `${state.simSpeed.toFixed(1)}x`;
+        elModalShadow.checked = state.showShadow;
+        elModalOrbits.checked = state.showOrbits;
+        elModalLabels.checked = state.showLabels;
+      }
+
+      document.getElementById('menu-btn-start').addEventListener('click', () => {
+        elMainMenu.classList.add('overlay-hidden');
+        setHudVisible(true);
+      });
+
+      document.getElementById('btn-back-menu').addEventListener('click', () => {
+        setHudVisible(false);
+        elMainMenu.classList.remove('overlay-hidden');
+      });
+
+      document.getElementById('menu-btn-settings').addEventListener('click', () => {
+        syncSettingsToModal();
+        elSettingsModal.classList.remove('overlay-hidden');
+      });
+
+      elModalTilt.addEventListener('input', (e) => {
+        state.tiltDeg = parseFloat(e.target.value);
+        elSliderTilt.value = state.tiltDeg;
+        elModalValTilt.textContent = state.tiltDeg.toFixed(1) === '5.1' ? '5.1° (حقيقي)' : `${state.tiltDeg.toFixed(1)}°`;
+      });
+      elModalSpeed.addEventListener('input', (e) => {
+        state.simSpeed = parseFloat(e.target.value);
+        elModalValSpeed.textContent = `${state.simSpeed.toFixed(1)}x`;
+      });
+      elModalShadow.addEventListener('change', (e) => {
+        state.showShadow = e.target.checked;
+        document.getElementById('toggle-shadow').checked = state.showShadow;
+      });
+      elModalOrbits.addEventListener('change', (e) => {
+        state.showOrbits = e.target.checked;
+        document.getElementById('toggle-orbits').checked = state.showOrbits;
+      });
+      elModalLabels.addEventListener('change', (e) => {
+        state.showLabels = e.target.checked;
+        document.getElementById('toggle-labels').checked = state.showLabels;
+      });
+
+      function closeSettingsModal() {
+        elSettingsModal.classList.add('overlay-hidden');
+      }
+      document.getElementById('settings-btn-save').addEventListener('click', closeSettingsModal);
+      document.getElementById('settings-btn-close-x').addEventListener('click', closeSettingsModal);
+
+      document.getElementById('menu-btn-exit').addEventListener('click', () => {
+        elMainMenu.classList.add('overlay-hidden');
+        setHudVisible(false);
+        elExitOverlay.classList.remove('overlay-hidden');
+      });
+
+      document.getElementById('exit-btn-reenter').addEventListener('click', () => {
+        elExitOverlay.classList.add('overlay-hidden');
+        elMainMenu.classList.remove('overlay-hidden');
+      });
+
+      controls.addEventListener('start', () => {
+        cameraTargetPos = null;
+        controlsTargetPos = null;
+      });
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      // ==========================================
+      // 10. Animation Loop
+      // ==========================================
+      function animate() {
+        requestAnimationFrame(animate);
+
+        if (state.inMenu) {
+          state.earthAngleDeg = (state.earthAngleDeg + 0.08 * state.simSpeed) % 360;
+          state.moonAngleDeg = (state.moonAngleDeg + 0.6 * state.simSpeed) % 360;
+          elSliderEarth.value = state.earthAngleDeg;
+          elSliderMoon.value = state.moonAngleDeg;
+        } else if (state.isPlaying) {
+          state.earthAngleDeg = (state.earthAngleDeg + 0.12 * state.simSpeed) % 360;
+          state.moonAngleDeg = (state.moonAngleDeg + 1.1 * state.simSpeed) % 360;
+          elSliderEarth.value = state.earthAngleDeg;
+          elSliderMoon.value = state.moonAngleDeg;
+        }
+
+        sun.rotation.y += 0.002;
+        earth.rotation.y += 0.008;
+        moon.rotation.y += 0.004;
+
+        if (cameraTargetPos && controlsTargetPos) {
+          camera.position.lerp(cameraTargetPos, 0.07);
+          controls.target.lerp(controlsTargetPos, 0.07);
+          if (camera.position.distanceTo(cameraTargetPos) < 0.2) {
+            cameraTargetPos = null;
+            controlsTargetPos = null;
+          }
+        }
+
+        updateSimulation();
+        controls.update();
+        renderer.render(scene, camera);
+
+        updateLabel(labelSun, sun, 5.8);
+        updateLabel(labelEarth, earth, 2.6);
+        updateLabel(labelMoon, moon, 1.1);
+        const umbraLabelPos = new THREE.Vector3(6.5, 1.2, 0);
+        umbraLabelPos.applyMatrix4(shadowGroup.matrixWorld);
+        if (state.showShadow && state.showLabels) {
+          umbraLabelPos.project(camera);
+          if (umbraLabelPos.z <= 1) {
+            labelUmbra.style.left = `${(umbraLabelPos.x * 0.5 + 0.5) * window.innerWidth}px`;
+            labelUmbra.style.top = `${(-umbraLabelPos.y * 0.5 + 0.5) * window.innerHeight}px`;
+            labelUmbra.style.opacity = '0.9';
+          } else {
+            labelUmbra.style.opacity = '0';
+          }
+        } else {
+          labelUmbra.style.opacity = '0';
+        }
+      }
+
+      window.onload = function () {
+        updateSimulation();
+        animate();
+      };
+    })();
+  </script>
+</body>
+</html>
